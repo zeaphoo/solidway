@@ -8,6 +8,8 @@
 
 ## [Unreleased]
 
+## [0.5.0-rc.3] - 2026-11-29
+
 ### Added
 
 - **`last_used`（最后使用优先）选号策略**：同一会话复用上次成功承载的 Provider（仅同档位内生效），未命中回退轮询。会话记录在**所有**策略下写入，但只有该策略读取 —— 轮询、时延、吞吐、综合加权一律不再受它影响。
@@ -25,6 +27,7 @@
 - **高优先级 Provider 被会话粘性永久晾置**：粘性命中的凭据此前无条件置顶，导致高档位首次失败后会话被固定在低档位（TTL 24 小时且跨重启恢复），高档位再不被尝试。现会话记录只在当前候选最高档位内生效，跨档位命中被忽略（条目保留），高档位恢复后自动重新优先。
 - **`round_robin` 不再使用会话记录**：默认策略的行为回到「纯档位 + 档内轮询」。
 - **图表 Y 轴刻度被裁切 / 字号偏大**：用量趋势图的 Y 轴原先用负的 `margin.left` 抵消内边距、并给轴固定偏窄的宽度，三位数以上（如 `3.68M`、`1.0K`）被容器裁掉首字符；现去掉负留白、轴宽改为按刻度实测（`width="auto"`），刻度字号统一为 11px。
+- **客户端 deb 版本号未改成 `~`**：Tauri bundler 把 `0.5.0-rc.2` 原样写进 deb 的 `Version`，dpkg 会拆成上游 `0.5.0` + revision `rc.2`，排序反而高于正式版（apt 拒绝降级）。现由 `scripts/package-linux-app.sh` 在重写包名时一并把 `-` 改成 `~`（`0.5.0~rc.2`）并校验；服务包的 deb / rpm 也改为由 `scripts/package-linux.sh` 显式映射（不再依赖 `cargo-deb` 的隐式转换）。
 
 ### Removed
 
@@ -68,6 +71,7 @@
 - **Windows MSI**：WiX 的 `ProductVersion` 只接受数字，非数字预发布标识符（`rc.1`）会让 msi 打包失败；现由 `scripts/package-windows.sh` 把预发布里的数字映射到 build 段（`0.5.0-rc.1` → `0.5.0.1`），产物文件名仍为 `0.5.0-rc.1`。
 - **macOS 分发**：dmg 安装盘布局（Applications 链接与图标定位）、Developer ID 签名 + Apple 公证双钉票、Gatekeeper 验收。
 
-[Unreleased]: https://github.com/zeaphoo/solidway/compare/v0.5.0-rc.2...HEAD
+[Unreleased]: https://github.com/zeaphoo/solidway/compare/v0.5.0-rc.3...HEAD
+[0.5.0-rc.3]: https://github.com/zeaphoo/solidway/releases/tag/v0.5.0-rc.3
 [0.5.0-rc.2]: https://github.com/zeaphoo/solidway/releases/tag/v0.5.0-rc.2
 [0.5.0-rc.1]: https://github.com/zeaphoo/solidway/releases/tag/v0.5.0-rc.1

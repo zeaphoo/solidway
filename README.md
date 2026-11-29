@@ -143,7 +143,7 @@ decrypted.
 
 | | |
 |---|---|
-| Version | `0.5.0-rc.2`, pre-1.0 — interfaces may change between minor releases |
+| Version | `0.5.0-rc.3`, pre-1.0 — interfaces may change between minor releases |
 | Platforms | Linux, macOS and Windows desktop |
 | License | Apache-2.0 |
 
