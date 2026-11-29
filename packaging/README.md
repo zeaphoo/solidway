@@ -16,8 +16,12 @@
 OS 标记是为了在 Release 资产列表里一眼辨认平台（下载页只有文件名可看）。
 
 **预发布版本写法**：清单里的 semver 必须带连字符（如 `0.5.0-rc.2`，Cargo/Tauri 拒绝 `0.5.0rc1`），
-而 deb / rpm 的版本字段用 `~` 表达预发布（`solidway_0.5.0~rc.1-1_linux_amd64.deb`、`solidway-0.5.0~rc.1-1.linux.x86_64.rpm`），
-排序仍低于同号正式版：`cargo-deb` 自动转换，rpm 由 `scripts/package-linux.sh` 显式映射（RPM 的 `Version` 不允许 `-`）。
+而 deb / rpm 的版本字段用 `~` 表达预发布（`solidway_0.5.0~rc.1-1_linux_amd64.deb`、
+`solidway-0.5.0~rc.1-1.linux.x86_64.rpm`、`solidway-app_0.5.0~rc.1_linux_amd64.deb`），
+排序仍低于同号正式版：两个 Linux 脚本都把版本里的 `-` 映射成 `~`（`cargo-deb --deb-version`、
+`cargo generate-rpm --set-metadata version`、以及 Tauri bundler 产物 control 的重写）。
+`-` 在 deb 是 upstream_version/debian_revision 分隔符、在 rpm 是 Version/Release 分隔符，
+直接用 `-` 会让预发布排在正式版**之后**（apt 因此拒绝降级）。
 **Windows MSI** 的 `ProductVersion` 同样只接受数字（`major.minor.patch[.build]`），`scripts/package-windows.sh`
 把预发布里的第一个数字映射到 build 段（`0.5.0-rc.2` → `0.5.0.1`），文件名与 NSIS / dmg / deb / rpm 仍是 `0.5.0-rc.2`。
 
@@ -93,6 +97,8 @@ cargo install cargo-generate-rpm --locked
 solidway_<version>-1_<arch>.deb
 solidway-<version>-1.<arch>.rpm
 ```
+
+`<version>` 是 deb/rpm 口径的版本号：预发布里的 `-` 已写成 `~`（`0.5.0-rc.2` → `0.5.0~rc.2`）。
 
 脚本会先构建 `web/dist`，再执行 `cargo build --release -p solidway`。
 二进制动态链接 glibc，因此构建机版本决定了产物的 **glibc 下限**。
@@ -197,6 +203,9 @@ sudo groupdel solidway
 solidway-app_<version>_linux_<arch>.deb      # 包名 solidway-app（避免与服务包 solidway 同名）
 solidway-app_<version>_linux_<arch>.AppImage  # 单文件，自带 webkit 与网关
 ```
+
+`<version>` 与服务包同口径：预发布里的 `-` 写成 `~`（`0.5.0-rc.2` → `0.5.0~rc.2`）。
+Tauri bundler 会把 `tauri.conf.json` 的版本原样写进 deb 的 `Version`，脚本在重写包名时一并改写。
 
 两者都把网关二进制打进 `usr/lib/Solidway/solidway`（bundle.resources），只装客户端即可运行；
 `deb` 的 `Depends` 已声明 `libwebkit2gtk-4.1-0` / `libgtk-3-0` / `libayatana-appindicator3-1`，

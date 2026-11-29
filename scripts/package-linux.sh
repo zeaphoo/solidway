@@ -44,13 +44,16 @@ cargo build --release -p solidway
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 
-# RPM 的 Version 字段不允许 `-`（它是 Version/Release 分隔符），而 semver 预发布必须带 `-`：
-# 把 `-` 映射成 `~`（0.5.0-rc.1 → 0.5.0~rc.1），与 cargo-deb 对 deb 版本的写法一致，
-# 排序仍低于正式版。稳定版版本号本身不含 `-`，映射后原样不变。
+# deb 与 rpm 的版本字段都不允许 semver 预发布里的 `-`：rpm 用它分隔 Version/Release，
+# deb 用它分隔 upstream_version/debian_revision（`0.5.0-rc.1` 会被当成上游 0.5.0 + revision rc.1，
+# 从而排在 `0.5.0` 之后）。统一把 `-` 映射成 `~`（0.5.0-rc.1 → 0.5.0~rc.1）：`~` 排序低于
+# 任何字符，仍是预发布。稳定版版本号本身不含 `-`，映射后原样不变。
 version="$(./scripts/check-release-version.sh)"
-rpm_version="${version/-/\~}"
+# `-1` 是 deb 的 Debian revision，与 cargo-deb 的默认值保持一致。
+deb_version="${version//-/\~}-1"
+rpm_version="${version//-/\~}"
 
-cargo deb -p solidway --no-build --no-dbgsym --output "$DIST_DIR"
+cargo deb -p solidway --no-build --no-dbgsym --deb-version "$deb_version" --output "$DIST_DIR"
 cargo generate-rpm -p crates/solidway --output "$DIST_DIR" \
     --set-metadata "version = \"$rpm_version\""
 

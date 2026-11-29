@@ -33,6 +33,10 @@ fi
 
 # 版本一致性：tag/发布闸门之外的第二道保证（与 package-mac.sh 同口径）。
 version="$("$ROOT/scripts/check-release-version.sh")"
+# Debian 版本号里 `-` 是 upstream_version/debian_revision 的分隔符，semver 预发布必须改写成 `~`
+# （0.5.0-rc.2 → 0.5.0~rc.2）：`~` 排序低于任何字符，预发布才会小于正式版。
+# Tauri bundler 把 tauri.conf.json 的 version 原样写进 deb 的 Version 字段，所以这里重写。
+deb_version="${version//-/\~}"
 
 if [[ "${SKIP_WEB_BUILD:-0}" != "1" ]]; then
     if [[ ! -d "$ROOT/web/node_modules" ]]; then
@@ -106,21 +110,23 @@ case "$(uname -m)" in
     *) LINUX_ARCH="$(uname -m)" ;;
 esac
 for file in "${appimages[@]}"; do
-    cp -f "$file" "$DIST_DIR/solidway-app_${version}_linux_${LINUX_ARCH}.AppImage"
+    # 文件名与 deb 统一用 Debian 口径的版本号（`~`），便于同一发布里对照。
+    cp -f "$file" "$DIST_DIR/solidway-app_${deb_version}_linux_${LINUX_ARCH}.AppImage"
 done
 
-# deb：重写包名（solidway → solidway-app），避免与服务包 `solidway` 同名互相顶掉。
+# deb：重写包名（solidway → solidway-app），避免与服务包 `solidway` 同名互相顶掉；
+# 同时把 Version 里的 `-` 改写成 Debian 的 `~`（bundler 不做这层转换）。
 if ! command -v dpkg-deb >/dev/null 2>&1; then
     echo "缺少 dpkg-deb（Debian 系打包工具），无法重写 deb 包名" >&2
     exit 1
 fi
 for file in "${debs[@]}"; do
-    version="$(dpkg-deb -f "$file" Version)"
     arch="$(dpkg-deb -f "$file" Architecture)"
     work="$(mktemp -d)"
     dpkg-deb -R "$file" "$work"
     sed -i 's/^Package: .*/Package: solidway-app/' "$work/DEBIAN/control"
-    out="$DIST_DIR/solidway-app_${version}_linux_${arch}.deb"
+    sed -i "s/^Version: .*/Version: ${deb_version}/" "$work/DEBIAN/control"
+    out="$DIST_DIR/solidway-app_${deb_version}_linux_${arch}.deb"
     dpkg-deb --root-owner-group -b "$work" "$out" >/dev/null
     rm -rf "$work"
 
@@ -129,6 +135,12 @@ for file in "${debs[@]}"; do
     pkg="$(dpkg-deb -f "$out" Package)"
     if [[ "$pkg" != "solidway-app" ]]; then
         echo "deb 包名应为 solidway-app（与服务包 solidway 区分），实际：$pkg" >&2
+        exit 1
+    fi
+    # 预发布版必须带 `~`，否则 dpkg 会把它排在正式版之后。
+    built_version="$(dpkg-deb -f "$out" Version)"
+    if [[ "$built_version" != "$deb_version" ]]; then
+        echo "deb 版本号应为 $deb_version（预发布用 ~ 而非 -），实际：$built_version" >&2
         exit 1
     fi
 
